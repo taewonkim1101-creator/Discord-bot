@@ -120,9 +120,9 @@ async def give_item(ctx, *, args: str):
     await member.add_roles(role)
     await ctx.send(f"🎖️ **{member.display_name}** — {role.name} 역할 부여 완료")
 
-@bot.command(name="steal")
+@bot.command(name="take")
 @commands.has_permissions(manage_roles=True)
-async def steal_role(ctx, *, args: str):
+async def take_role(ctx, *, args: str):
     parts = [p.strip() for p in args.split("-")]
     if len(parts) < 2:
         await ctx.send("명령어 형식 오류, ;help 참조")
