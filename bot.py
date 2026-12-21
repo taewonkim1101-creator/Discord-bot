@@ -151,7 +151,6 @@ async def unlock_channel(ctx):
     overwrite.send_messages = None
     await ctx.channel.set_permissions(ctx.guild.default_role, overwrite=overwrite)
     await ctx.send("🔓 현재 채널 잠금 해제 완료")
-
 @bot.command(name="상품추가")
 @commands.has_permissions(administrator=True)
 async def add_shop_item(ctx, *, args: str):
@@ -272,69 +271,72 @@ async def poll(ctx, *, args: str):
     parts = [p.strip() for p in args.split("-")]
     if len(parts) < 3:
         await ctx.send("명령어 형식 오류, ;help 참조")
-return
-title, option1, option2 = parts[0], parts[1], parts[2]
-embed = discord.Embed(title=f"📊 {title}", color=0x57F287)
-embed.add_field(name="1️⃣ 선택 1", value=option1, inline=False)
-embed.add_field(name="2️⃣ 선택 2", value=option2, inline=False)
-embed.set_footer(text=f"제안: {ctx.author.display_name}")
-msg = await ctx.send(embed=embed)
-await msg.add_reaction("1️⃣")
-await msg.add_reaction("2️⃣")
+        return
+    title, option1, option2 = parts[0], parts[1], parts[2]
+    embed = discord.Embed(title=f"📊 {title}", color=0x57F287)
+    embed.add_field(name="1️⃣ 선택 1", value=option1, inline=False)
+    embed.add_field(name="2️⃣ 선택 2", value=option2, inline=False)
+    embed.set_footer(text=f"제안: {ctx.author.display_name}")
+    msg = await ctx.send(embed=embed)
+    await msg.add_reaction("1️⃣")
+    await msg.add_reaction("2️⃣")
+
 @bot.command(name="help")
 async def help_command(ctx):
-embed = discord.Embed(title="📋 니토 봇 명령어 목록", color=0xFEE75C)
-embed.add_field(
-name="🛠️ 유저 통제",
-value=(
-";ban 이름 — 서버 영구 차단\n"
-";unban 이름 — 차단 해제\n"
-";kick 이름 — 서버 추방\n"
-";mute 이름 - 분 — 입력 시간(분) 동안 채팅 금지\n"
-";unmute 이름 — 채팅 금지 해제\n"
-";청소 개수 — 메시지 조용히 삭제"
-),
-inline=False
-)
-embed.add_field(
-name="🎖️ 지급 및 채널 관리",
-value=(
-";give 물건 - @대상 - 수 — 돈 또는 역할 지급 (관리자)\n"
-";steal 이름 - 역할이름 — 역할 회수 (관리자)\n"
-";lock — 현재 채널 채팅 잠금\n"
-";unlock — 현재 채널 채팅 잠금 해제"
-),
-inline=False
-)
-embed.add_field(
-name="🏪 상점 및 포인트",
-value=(
-";상품추가 역할이름 - 가격 — 역할 상품 등록 (관리자)\n"
-";상품삭제 역할이름 — 역할 상품 제거 (관리자)\n"
-";돈 — 보유 포인트 확인\n"
-";shop — 역할 상점 목록 조회\n"
-";구매 역할이름 — 포인트로 역할 구매\n"
-";송금 이름 - 금액 — 유저 간 포인트 송금\n"
-";순위 — 포인트 보유 순위 조회"
-),
-inline=False
-)
-embed.add_field(
-name="📊 기타 명령어",
-value=(
-";투표 제목 - 내용1 - 내용2 — 2지선다 투표\n"
-";help — 명령어 목록 출력"
-),
-inline=False
-)
-await ctx.send(embed=embed)
+    embed = discord.Embed(title="📋 니토 봇 명령어 목록", color=0xFEE75C)
+    embed.add_field(
+        name="🛠️ 유저 통제",
+        value=(
+            ";ban 이름 — 서버 영구 차단\n"
+            ";unban 이름 — 차단 해제\n"
+            ";kick 이름 — 서버 추방\n"
+            ";mute 이름 - 분 — 입력 시간(분) 동안 채팅 금지\n"
+            ";unmute 이름 — 채팅 금지 해제\n"
+            ";청소 개수 — 메시지 조용히 삭제"
+        ),
+        inline=False
+    )
+    embed.add_field(
+        name="🎖️ 지급 및 채널 관리",
+        value=(
+            ";give 물건 - @대상 - 수 — 돈 또는 역할 지급 (관리자)\n"
+            ";take 이름 - 역할이름 — 역할 회수 (관리자)\n"
+            ";lock — 현재 채널 채팅 잠금\n"
+            ";unlock — 현재 채널 채팅 잠금 해제"
+        ),
+        inline=False
+    )
+    embed.add_field(
+        name="🏪 상점 및 포인트",
+        value=(
+            ";상품추가 역할이름 - 가격 — 역할 상품 등록 (관리자)\n"
+            ";상품삭제 역할이름 — 역할 상품 제거 (관리자)\n"
+            ";돈 — 보유 포인트 확인\n"
+            ";shop — 역할 상점 목록 조회\n"
+            ";구매 역할이름 — 포인트로 역할 구매\n"
+            ";송금 이름 - 금액 — 유저 간 포인트 송금\n"
+            ";순위 — 포인트 보유 순위 조회"
+        ),
+        inline=False
+    )
+    embed.add_field(
+        name="📊 기타 명령어",
+        value=(
+            ";투표 제목 - 내용1 - 내용2 — 2지선다 투표\n"
+            ";help — 명령어 목록 출력"
+        ),
+        inline=False
+    )
+    await ctx.send(embed=embed)
+
 @bot.event
 async def on_command_error(ctx, error):
-if isinstance(error, commands.MissingPermissions):
-await ctx.send("관리자 권한 필요 🚫")
-elif isinstance(error, commands.MissingRequiredArgument) or isinstance(error, commands.MemberNotFound):
-await ctx.send("명령어 형식 오류 또는 대상 검색 실패, ;help 참조")
-elif isinstance(error, commands.BotMissingPermissions):
-await ctx.send("봇 권한 부족 또는 역할 순서 하위 위치 ⚠️")
+    if isinstance(error, commands.MissingPermissions):
+        await ctx.send("관리자 권한 필요 🚫")
+    elif isinstance(error, commands.MissingRequiredArgument) or isinstance(error, commands.MemberNotFound):
+        await ctx.send("명령어 형식 오류 또는 대상 검색 실패, ;help 참조")
+    elif isinstance(error, commands.BotMissingPermissions):
+        await ctx.send("봇 권한 부족 또는 역할 순서 하위 위치 ⚠️")
+
 threading.Thread(target=run_web).start()
 bot.run(DISCORD_TOKEN)
