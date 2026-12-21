@@ -375,4 +375,5 @@ await ctx.send("관리자 권한 필요 🚫")
 elif isinstance(error, commands.MissingRequiredArgument) or isinstance(error, commands.MemberNotFound):
 await ctx.send("명령어 형식 오류 또는 대상 검색 실패, ;help 참조")
 elif isinstance(error, commands.BotMissingPermissions):
-await ctx.send("봇 권한 부족 또는 역할 순서 하위 위치 ⚠️")
+await ctx.send("봇 권한 부족 또는 역할 순서 하위 위치 ⚠️")threading.Thread(target=run_web).start()
+bot.run(DISCORD_TOKEN)
