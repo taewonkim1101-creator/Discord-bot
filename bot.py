@@ -361,12 +361,12 @@ async def view_shop(ctx):
     embed = discord.Embed(title=f"🎯 {ctx.author.display_name} 오늘의 일일 상점", color=0xFF4655)
     embed.add_field(
         name="💎 포인트 충전 가격표",
-        value=(
-            "• 750P = 2,000원\n"
-            "• 1,250P = 3,000원\n"
-            "• 1,550P = 4,000원\n"
-            "• 1,750P = 5,000원\n"
-            "• 2,250P = 6,000원"
+                value=(
+            "• 400P = 1,000원\n"
+            "• 850P = 2,000원 (+50P)\n"
+            "• 1,350P = 3,000원 (+150P)\n"
+            "• 2,400P = 5,000원 (+400P)\n"
+            "• 5,000P = 10,000원 (+1,000P)"
         ),
         inline=False
     )
