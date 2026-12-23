@@ -40,9 +40,58 @@ def update_balance(guild_id: int, user_id: int, amount: int):
         upsert=True
     )
 
+class ShopButton(discord.ui.Button):
+    def __init__(self, role_id: int, role_name: str, price: int):
+        super().__init__(
+            label=f"{role_name} ({price:,}원)",
+            style=discord.ButtonStyle.primary,
+            custom_id=f"shop_buy_{role_id}"
+        )
+        self.role_id = role_id
+        self.role_name = role_name
+        self.price = price
+
+    async def callback(self, interaction: discord.Interaction):
+        guild = interaction.guild
+        user = interaction.user
+        item = shop_col.find_one({"guild_id": guild.id, "role_id": self.role_id})
+        if not item:
+            await interaction.response.send_message("❌ 상점 내 해당 상품 소멸 상태", ephemeral=True)
+            return
+
+        role = guild.get_role(self.role_id)
+        if not role:
+            await interaction.response.send_message("❌ 서버 내 해당 역할 소멸 상태", ephemeral=True)
+            return
+
+        if role in user.roles:
+            await interaction.response.send_message(f"⚠️ {role.name} 역할 이미 보유 중", ephemeral=True)
+            return
+
+        bal = get_balance(guild.id, user.id)
+        price = item["price"]
+        if bal < price:
+            await interaction.response.send_message(f"❌ 잔액 부족 (필요: {price:,}원 / 보유: {bal:,}원)", ephemeral=True)
+            return
+
+        try:
+            await user.add_roles(role)
+        except discord.Forbidden:
+            await interaction.response.send_message("⚠️ 봇 권한 부족 또는 역할 순서 하위 위치", ephemeral=True)
+            return
+
+        update_balance(guild.id, user.id, -price)
+        await interaction.response.send_message(f"🛍️ **{role.name}** 구매 완료 (잔액: {bal - price:,}원)", ephemeral=True)
+
+class ShopView(discord.ui.View):
+    def __init__(self, items: list):
+        super().__init__(timeout=None)
+        for item in items[:25]:
+            self.add_item(ShopButton(item["role_id"], item["role_name"], item["price"]))
+
 @bot.event
 async def on_ready():
-    print(f'{bot.user} 띄어쓰기 전용 시스템 가동 완료')
+    print(f'{bot.user} 버튼 상점 시스템 가동 완료')
 
 @bot.command(name="ban")
 @commands.has_permissions(ban_members=True)
@@ -83,20 +132,19 @@ async def unmute_member(ctx, member: discord.Member):
 @commands.has_permissions(manage_messages=True)
 async def clear_messages(ctx, amount: int):
     await ctx.channel.purge(limit=amount + 1)
-
 @bot.command(name="give")
 @commands.has_permissions(administrator=True)
 async def give_item(ctx, *, args: str):
     parts = args.split()
     if len(parts) < 2:
-        await ctx.send("명령어 형식 오류, ;help 참조")
+        await ctx.send("명령어 형식 오류, ;helpAD 참조")
         return
 
     item_name = parts[0]
 
-    if item_name.lower() in ["m", "돈", "money"]:
+    if item_name.lower() in ["m", "돈", "통장", "money"]:
         if len(parts) < 3:
-            await ctx.send("지급 수량 누락, ;help 참조")
+            await ctx.send("지급 수량 누락, ;helpAD 참조")
             return
         member = await commands.MemberConverter().convert(ctx, parts[1])
         try:
@@ -149,7 +197,7 @@ async def unlock_channel(ctx):
 async def add_shop_item(ctx, *, args: str):
     parts = args.split()
     if len(parts) < 2:
-        await ctx.send("명령어 형식 오류, ;help 참조")
+        await ctx.send("명령어 형식 오류, ;helpAD 참조")
         return
     try:
         price = int(parts[-1])
@@ -179,10 +227,10 @@ async def remove_shop_item(ctx, *, role_name: str):
     else:
         await ctx.send(f"❌ 상점 내 {role_name} 검색 실패")
 
-@bot.command(name="돈", aliases=["잔액"])
+@bot.command(name="통장", aliases=["잔액"])
 async def check_balance(ctx):
     bal = get_balance(ctx.guild.id, ctx.author.id)
-    await ctx.send(f"💳 **{ctx.author.display_name}** 보유 잔액: **{bal:,}원**")
+    await ctx.send(f"💳 **{ctx.author.display_name}** 통장 잔액: **{bal:,}원**")
 
 @bot.command(name="shop", aliases=["상점"])
 async def view_shop(ctx):
@@ -192,30 +240,9 @@ async def view_shop(ctx):
         return
     embed = discord.Embed(title="🏪 서버 역할 상점", color=0x5865F2)
     embed.description = "\n".join([f"• **{i['role_name']}** — {i['price']:,}원" for i in items])
-    embed.set_footer(text="구매 명령어: ;구매 역할이름")
-    await ctx.send(embed=embed)
-
-@bot.command(name="구매")
-async def buy_item(ctx, *, role_name: str):
-    item = shop_col.find_one({"guild_id": ctx.guild.id, "role_name": {"$regex": f"^{role_name}$", "$options": "i"}})
-    if not item:
-        await ctx.send(f"❌ 상점 내 {role_name} 검색 실패")
-        return
-    role = ctx.guild.get_role(item["role_id"])
-    if not role:
-        await ctx.send("❌ 서버 내 해당 역할 소멸 상태")
-        return
-    if role in ctx.author.roles:
-        await ctx.send(f"⚠️ {role.name} 역할 이미 보유 중")
-        return
-    bal = get_balance(ctx.guild.id, ctx.author.id)
-    price = item["price"]
-    if bal < price:
-        await ctx.send(f"❌ 잔액 부족 (필요: {price:,}원 / 보유: {bal:,}원)")
-        return
-    await ctx.author.add_roles(role)
-    update_balance(ctx.guild.id, ctx.author.id, -price)
-    await ctx.send(f"🛍️ **{ctx.author.display_name}** — {role.name} 구매 완료 (잔액: {bal - price:,}원)")
+    embed.set_footer(text="하단 버튼 클릭 시 즉시 구매 및 역할 적용")
+    view = ShopView(items)
+    await ctx.send(embed=embed, view=view)
 
 @bot.command(name="송금")
 async def transfer_money(ctx, target: discord.Member, amount: int):
@@ -239,7 +266,7 @@ async def leaderboard(ctx):
     if not top_users:
         await ctx.send("🏆 돈 보유 유저 없음")
         return
-    embed = discord.Embed(title="🏆 서버 돈 순위", color=0xFEE75C)
+    embed = discord.Embed(title="🏆 서버 부자 순위", color=0xFEE75C)
     lines = []
     for idx, u in enumerate(top_users, 1):
         member = ctx.guild.get_member(u["user_id"])
@@ -248,21 +275,28 @@ async def leaderboard(ctx):
     embed.description = "\n".join(lines)
     await ctx.send(embed=embed)
 
-@bot.command(name="투표")
-async def poll(ctx, title: str, option1: str, option2: str):
-    embed = discord.Embed(title=f"📊 {title}", color=0x57F287)
-    embed.add_field(name="1️⃣ 선택 1", value=option1, inline=False)
-    embed.add_field(name="2️⃣ 선택 2", value=option2, inline=False)
-    embed.set_footer(text=f"제안: {ctx.author.display_name}")
-    msg = await ctx.send(embed=embed)
-    await msg.add_reaction("1️⃣")
-    await msg.add_reaction("2️⃣")
-
 @bot.command(name="help")
 async def help_command(ctx):
-    embed = discord.Embed(title="📋 니토 봇 명령어 목록", color=0xFEE75C)
+    embed = discord.Embed(title="📋 니토 봇 명령어 목록", color=0x5865F2)
     embed.add_field(
-        name="🛠️ 유저 통제",
+        name="🏪 상점 및 통장",
+        value=(
+            ";통장 — 보유 잔액 확인\n"
+            ";shop — 역할 상점 열기 (하단 버튼 클릭 구매)\n"
+            ";송금 @이름 금액 — 유저 간 돈 송금\n"
+            ";순위 — 돈 보유 순위 조회\n"
+            ";help — 일반 명령어 목록 출력"
+        ),
+        inline=False
+    )
+    await ctx.send(embed=embed)
+
+@bot.command(name="helpAD")
+@commands.has_permissions(administrator=True)
+async def help_admin_command(ctx):
+    embed = discord.Embed(title="🛠️ 니토 봇 관리자 명령어 목록", color=0xFEE75C)
+    embed.add_field(
+        name="🔨 유저 통제",
         value=(
             ";ban @이름 — 서버 영구 차단\n"
             ";unban 이름 — 차단 해제\n"
@@ -276,32 +310,19 @@ async def help_command(ctx):
     embed.add_field(
         name="🎖️ 지급 및 채널 관리",
         value=(
-            ";give m @이름 금액 — 돈 지급 (관리자)\n"
-            ";give 역할이름 @이름 — 역할 부여 (관리자)\n"
-            ";take @이름 역할이름 — 역할 회수 (관리자)\n"
+            ";give m @이름 금액 — 돈 지급\n"
+            ";give 역할이름 @이름 — 역할 부여\n"
+            ";take @이름 역할이름 — 역할 회수\n"
             ";lock — 현재 채널 채팅 잠금\n"
             ";unlock — 현재 채널 채팅 잠금 해제"
         ),
         inline=False
     )
     embed.add_field(
-        name="🏪 상점 및 돈",
+        name="🏪 상점 관리",
         value=(
-            ";상품추가 역할이름 가격 — 역할 상품 등록 (관리자)\n"
-            ";상품삭제 역할이름 — 역할 상품 제거 (관리자)\n"
-            ";돈 — 보유 돈 확인\n"
-            ";shop — 역할 상점 목록 조회\n"
-            ";구매 역할이름 — 돈으로 역할 구매\n"
-            ";송금 @이름 금액 — 유저 간 돈 송금\n"
-            ";순위 — 돈 보유 순위 조회"
-        ),
-        inline=False
-    )
-    embed.add_field(
-        name="📊 기타 명령어",
-        value=(
-            ";투표 제목 내용1 내용2 — 2지선다 투표\n"
-            ";help — 명령어 목록 출력"
+            ";상품추가 역할이름 가격 — 역할 상품 등록\n"
+            ";상품삭제 역할이름 — 역할 상품 제거"
         ),
         inline=False
     )
